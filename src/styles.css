@@ -6002,3 +6002,17 @@ svg {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+
+.invoice-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    color: #687184;
+}
+.invoice-pagination > div { display: flex; gap: 8px; }
+.invoice-download-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.invoice-download-message { display: inline-block; max-width: 220px; color: #687184; font-size: 11px; line-height: 1.45; }
+.invoice-download-error { color: #c0392b; max-width: 220px; }

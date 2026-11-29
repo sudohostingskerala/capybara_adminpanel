@@ -472,6 +472,14 @@ export const orderApi = {
     ),
 };
 
+
+// Staff-only invoice views and private PDF download.
+export const adminInvoiceApi = {
+  list: (params = {}) => api.get("/admin/invoices/", { params }),
+  detail: (id) => api.get(`/admin/invoices/${id}/`),
+  download: (id) => api.get(`/admin/invoices/${id}/download/`, { responseType: "blob" }),
+};
+
 // Inventory
 export const inventoryApi = {
 

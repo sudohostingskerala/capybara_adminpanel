@@ -10,6 +10,7 @@ import {
 } from "../components/UI";
 
 import { orderApi } from "../services/api";
+import InvoiceDownloadButton from "../components/InvoiceDownloadButton";
 
 
 const statuses = [
@@ -277,6 +278,8 @@ export default function OrderDetails() {
         >
           ← Back to Orders
         </Link>
+
+        <InvoiceDownloadButton invoice={order.invoice} paymentStatus={order.payment_status} />
 
       </Header>
 
