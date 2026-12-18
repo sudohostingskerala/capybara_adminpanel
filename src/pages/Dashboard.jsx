@@ -26,6 +26,18 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState("");
+  const [orderPeriod, setOrderPeriod] = useState("week");
+  const [orderStatus, setOrderStatus] = useState("all");
+  const [analyticsYear, setAnalyticsYear] = useState(() => new Date().getFullYear());
+  const [chartMonth, setChartMonth] = useState(() => new Date().getMonth() + 1);
+  const [reportMonth, setReportMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [couponFilter, setCouponFilter] = useState("");
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState("");
 
 
   // =========================================================
@@ -144,6 +156,16 @@ export default function Dashboard() {
 
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setAnalyticsLoading(true);
+    orderApi.analytics({ period: orderPeriod, year: analyticsYear, chart_month: chartMonth, status: orderStatus, month: reportMonth, coupon_code: couponFilter || undefined })
+      .then(({ data }) => { if (active) { setAnalytics(data); setAnalyticsError(""); } })
+      .catch((err) => { if (active) setAnalyticsError(err.response?.data?.detail || "Unable to load order analytics."); })
+      .finally(() => { if (active) setAnalyticsLoading(false); });
+    return () => { active = false; };
+  }, [orderPeriod, orderStatus, analyticsYear, chartMonth, reportMonth, couponFilter]);
+
 
   // =========================================================
   // PAID ORDERS
@@ -248,88 +270,13 @@ export default function Dashboard() {
   // SALES OVERVIEW
   // =========================================================
 
-  const salesOverview = useMemo(() => {
-
-    const days = [];
-
-    const today =
-      new Date();
-
-
-    for (
-      let i = 6;
-      i >= 0;
-      i--
-    ) {
-
-      const date =
-        new Date(today);
-
-      date.setDate(
-        today.getDate() - i
-      );
-
-      date.setHours(
-        0,
-        0,
-        0,
-        0
-      );
-
-
-      const nextDate =
-        new Date(date);
-
-      nextDate.setDate(
-        date.getDate() + 1
-      );
-
-
-      const sales =
-        paidOrders.reduce(
-          (
-            total,
-            order
-          ) => {
-
-            const orderDate =
-              new Date(
-                order.created_at
-              );
-
-            if (
-              orderDate >= date &&
-              orderDate < nextDate
-            ) {
-
-              return (
-                total +
-                Number(
-                  order.total_amount ||
-                  0
-                )
-              );
-
-            }
-
-            return total;
-
-          },
-          0
-        );
-
-
-      days.push({
-        date,
-        sales,
-      });
-
-    }
-
-
-    return days;
-
-  }, [paidOrders]);
+  const salesOverview = analytics?.chart || [];
+  const orderStatusDescription = {
+    all: "orders",
+    paid: "paid orders",
+    cancelled: "cancelled orders",
+    returned: "returned / refunded orders",
+  }[orderStatus];
 
 
   // =========================================================
@@ -339,7 +286,7 @@ export default function Dashboard() {
   const maxSales = Math.max(
     ...salesOverview.map(
       (item) =>
-        item.sales
+        item.order_count
     ),
     1
   );
@@ -365,6 +312,8 @@ export default function Dashboard() {
     );
 
   };
+
+  const formatCount = (value) => Number(value || 0).toLocaleString("en-IN");
 
 
   // =========================================================
@@ -598,48 +547,54 @@ export default function Dashboard() {
 
           <div>
 
-            <h3>
-              Sales Overview
-            </h3>
+            <h3>Orders Overview</h3>
 
             <small>
-              Paid sales for the last 7 days.
+              {orderPeriod === "week"
+                ? `${orderStatusDescription} this week, Monday through Sunday.`
+                : orderPeriod === "month"
+                  ? `Daily ${orderStatusDescription} for ${new Date(analyticsYear, chartMonth - 1).toLocaleString("en-US", { month: "long" })} ${analyticsYear}.`
+                  : `${orderStatusDescription} by month for ${analyticsYear}.`}
             </small>
 
           </div>
 
-          <strong>
-            {formatMoney(
-              salesOverview.reduce(
-                (
-                  total,
-                  item
-                ) =>
-                  total +
-                  item.sales,
-                0
-              )
-            )}
-          </strong>
+          <div className="dashboard-chart-controls">
+            <strong>{formatCount(analytics?.order_count)} {orderStatus === "all" ? "orders" : orderStatus === "paid" ? "paid orders" : orderStatus === "cancelled" ? "cancelled orders" : "returned / refunded orders"}</strong>
+            <select aria-label="Order chart period" value={orderPeriod} onChange={(event) => setOrderPeriod(event.target.value)}>
+              <option value="week">Weekly</option><option value="month">Monthly</option><option value="year">Yearly</option>
+            </select>
+            <select aria-label="Order status filter" value={orderStatus} onChange={(event) => setOrderStatus(event.target.value)}>
+              <option value="all">All Orders</option><option value="paid">Paid Orders</option><option value="cancelled">Cancelled Orders</option><option value="returned">Returned / Refunded</option>
+            </select>
+            {orderPeriod !== "week" && <select aria-label="Order chart year" value={analyticsYear} onChange={(event) => setAnalyticsYear(Number(event.target.value))}>
+              {Array.from({ length: 11 }, (_, index) => new Date().getFullYear() - index).map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>}
+            {orderPeriod === "month" && <select aria-label="Order chart month" value={chartMonth} onChange={(event) => setChartMonth(Number(event.target.value))}>
+              {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => <option key={month} value={month}>{new Date(2000, month - 1).toLocaleString("en-US", { month: "long" })}</option>)}
+            </select>}
+          </div>
 
         </div>
 
 
         <div className="sales-chart">
 
-          {salesOverview.map(
+          {analyticsLoading && <p className="dashboard-chart-message">Updating chart…</p>}
+          {!analyticsLoading && analyticsError && <p className="dashboard-chart-message" role="alert">{analyticsError}</p>}
+          {!analyticsLoading && !analyticsError && salesOverview.map(
             (
               item,
               index
             ) => {
 
               const height =
-                item.sales === 0
+                item.order_count === 0
                   ? 3
                   : Math.max(
                       8,
                       (
-                        item.sales /
+                        item.order_count /
                         maxSales
                       ) * 100
                     );
@@ -649,16 +604,13 @@ export default function Dashboard() {
 
                 <div
                   className="sales-chart-column"
-                  key={index}
+                  key={item.key || index}
+                  title={`${item.label}: ${item.order_count} paid orders`}
                 >
 
                   <div className="sales-chart-value">
 
-                    {item.sales > 0
-                      ? formatMoney(
-                          item.sales
-                        )
-                      : "₹0"}
+                    {formatCount(item.order_count)}
 
                   </div>
 
@@ -677,13 +629,7 @@ export default function Dashboard() {
 
 
                   <small>
-                    {item.date.toLocaleDateString(
-                      "en-IN",
-                      {
-                        weekday:
-                          "short",
-                      }
-                    )}
+                    {item.label}
                   </small>
 
                 </div>
@@ -697,6 +643,29 @@ export default function Dashboard() {
 
       </Panel>
 
+
+      <Panel>
+        <div className="dashboard-section-header">
+          <div><h3>Coupon Sales</h3><small>Paid, non-cancelled orders and product units sold using coupons, grouped by order month.</small></div>
+          <div className="dashboard-chart-controls">
+            <input aria-label="Coupon report month" type="month" value={reportMonth} onChange={(event) => setReportMonth(event.target.value)} />
+            <select aria-label="Filter by coupon code" value={couponFilter} onChange={(event) => setCouponFilter(event.target.value)}>
+              <option value="">All coupon codes</option>
+              {(analytics?.coupons || []).map((coupon) => <option key={coupon.code} value={coupon.code}>{coupon.name} ({coupon.code})</option>)}
+            </select>
+          </div>
+        </div>
+        {analyticsError ? <p role="alert">{analyticsError}</p> : analyticsLoading ? <p>Loading coupon sales…</p> : <>
+          <div className="coupon-report-stats">
+            <div><small>Paid orders</small><strong>{formatCount(analytics?.coupon_orders)}</strong></div>
+            <div><small>Product units sold</small><strong>{formatCount(analytics?.units_sold)}</strong></div>
+          </div>
+          <div className="coupon-sales-table-wrap"><table className="coupon-sales-table"><thead><tr><th>Product</th><th>Units sold</th><th>Orders</th></tr></thead>
+            <tbody>{(analytics?.products || []).map((product) => <tr key={product.product_name}><td>{product.product_name}</td><td>{formatCount(product.units_sold)}</td><td>{formatCount(product.order_count)}</td></tr>)}
+              {!analytics?.products?.length && <tr><td colSpan="3">No paid coupon sales for this month and filter.</td></tr>}</tbody>
+          </table></div>
+        </>}
+      </Panel>
 
       {/* =====================================================
           LOWER GRID

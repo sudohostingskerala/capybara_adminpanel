@@ -23,6 +23,7 @@ import VideoAdForm from "./pages/VideoAdForm";
 import ColorSize from "./pages/ColorSize";
 import TrustTexts from "./pages/TrustTexts";
 import Invoices from "./pages/Invoices";
+import Coupons from "./pages/Coupons";
 
 export default function App() {
   return (
@@ -124,6 +125,8 @@ export default function App() {
           path="invoices"
           element={<Invoices />}
         />
+
+        <Route path="coupons" element={<Coupons />} />
 
         {/* Video Advertisements */}
         <Route

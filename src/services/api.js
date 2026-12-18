@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_BASE_URL =
+const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL ||
   "https://api.capybarababy.com/api";
 
 const api = axios.create({
@@ -458,6 +458,8 @@ export const orderApi = {
       }
     ),
 
+  analytics: (params) => api.get("/orders/admin/analytics/", { params }),
+
   detail: (id) =>
     api.get(
       `/orders/admin/${id}/`
@@ -539,6 +541,13 @@ export const trustTextApi = {
   create: (data) => api.post(TRUST_TEXT_ADMIN_URL, data),
   update: (id, data) => api.patch(`${TRUST_TEXT_ADMIN_URL}${id}/`, data),
   remove: (id) => api.delete(`${TRUST_TEXT_ADMIN_URL}${id}/`),
+};
+
+export const couponApi = {
+  list: () => api.get("/coupons/"),
+  create: (data) => api.post("/coupons/", data),
+  update: (id, data) => api.patch(`/coupons/${id}/`, data),
+  remove: (id) => api.delete(`/coupons/${id}/`),
 };
 
 

@@ -772,7 +772,7 @@ export default function OrderDetails() {
 
             <div>
               <span>
-                Discount
+                {order.coupon_name ? `Coupon Applied: ${order.coupon_name} (${order.coupon_discount_percentage}%)` : "Discount"}
               </span>
 
               <b>
