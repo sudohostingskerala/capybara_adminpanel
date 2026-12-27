@@ -35,10 +35,10 @@ export default function Invoices() {
       <Panel>
         {loading && <div className="empty">Loading invoices...</div>}
         {error && <div className="category-form-error" role="alert">{error}</div>}
-        {!loading && !error && data.results.length === 0 && (
+        {!loading && !error && data?.results.length === 0 && (
           <div className="empty">No invoices have been issued yet. Invoices are created after eligible paid orders.</div>
         )}
-        {!loading && !error && data.results.length > 0 && (
+        {!loading && !error && data?.results.length > 0 && (
           <>
             <div className="table-wrap">
               <table>
@@ -46,7 +46,7 @@ export default function Invoices() {
                   <th>Invoice</th><th>Order</th><th>Customer</th><th>Invoice Date</th>
                   <th>PDF Status</th><th>Total</th><th>Action</th>
                 </tr></thead>
-                <tbody>{data.results.map((invoice) => (
+                <tbody>{data?.results.map((invoice) => (
                   <tr key={invoice.id}>
                     <td><b>{invoice.invoice_number}</b><small style={{ display: "block", marginTop: 4, color: "#8a93a1" }}>{invoice.status}</small></td>
                     <td>#{invoice.order_number}</td>

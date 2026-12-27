@@ -58,11 +58,29 @@ export default function Orders() {
   const [orders, setOrders] =
     useState([]);
 
+  const [pagination, setPagination] = useState({
+    count: 0,
+    next: null,
+    previous: null,
+  });
+
   const [loading, setLoading] =
     useState(true);
 
   const [error, setError] =
     useState("");
+
+  const [search, setSearch] =
+    useState("");
+
+  const [status, setStatus] =
+    useState("");
+
+  const [paymentStatus, setPaymentStatus] =
+    useState("");
+
+  const [page, setPage] =
+    useState(1);
 
 
   // =========================================================
@@ -77,7 +95,12 @@ export default function Orders() {
       setError("");
 
       const response =
-        await orderApi.list();
+        await orderApi.list({
+          page,
+          search,
+          status,
+          payment_status: paymentStatus,
+        });
 
       const data =
         Array.isArray(response.data)
@@ -85,6 +108,20 @@ export default function Orders() {
           : response.data?.results || [];
 
       setOrders(data);
+
+      setPagination(
+        Array.isArray(response.data)
+          ? {
+              count: data.length,
+              next: null,
+              previous: null,
+            }
+          : {
+              count: response.data.count || 0,
+              next: response.data.next || null,
+              previous: response.data.previous || null,
+            }
+      );
 
     } catch (err) {
 
@@ -107,10 +144,13 @@ export default function Orders() {
 
 
   useEffect(() => {
-
     loadOrders();
+  }, [page, search, status, paymentStatus]);
 
-  }, []);
+  // Reset to page 1 when search or filters change.
+  useEffect(() => {
+    setPage(1);
+  }, [search, status, paymentStatus]);
 
 
   // =========================================================
@@ -148,6 +188,50 @@ export default function Orders() {
 
 
       <Panel>
+
+        <div className="orders-toolbar">
+          <input
+            type="search"
+            value={search}
+            placeholder="Search order number, customer name or email..."
+            onChange={(event) => setSearch(event.target.value)}
+            style={{
+              maxWidth: "360px",
+              width: "100%",
+            }}
+          />
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+            style={{
+              maxWidth: "180px",
+              width: "100%",
+            }}
+          >
+            <option value="">All statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="CONFIRMED">Confirmed</option>
+            <option value="PACKED">Packed</option>
+            <option value="SHIPPED">Shipped</option>
+            <option value="DELIVERED">Delivered</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+          <select
+            value={paymentStatus}
+            onChange={(event) => setPaymentStatus(event.target.value)}
+            style={{
+              maxWidth: "180px",
+              width: "100%",
+            }}
+          >
+            <option value="">All payment statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="PAID">Paid</option>
+            <option value="FAILED">Failed</option>
+            <option value="REFUNDED">Refunded</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </div>
 
         {loading && (
 
@@ -371,6 +455,31 @@ export default function Orders() {
 
           </table>
 
+        )}
+        {!loading && !error && pagination.count > 0 && (
+          <div className="orders-pagination">
+            <span>
+              {pagination.count} order{pagination.count === 1 ? "" : "s"}
+            </span>
+            <div>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!pagination.previous || loading}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!pagination.next || loading}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
 
       </Panel>

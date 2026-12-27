@@ -12,13 +12,21 @@ export default function Inventory() {
 
   const [inventory, setInventory] = useState([]);
 
+  const [pagination, setPagination] = useState({
+    count: 0,
+    next: null,
+    previous: null,
+  });
+
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState("");
 
   const [search, setSearch] = useState("");
 
-  const [filter, setFilter] = useState("ALL");
+  const [stockFilter, setStockFilter] = useState("");
+
+  const [page, setPage] = useState(1);
 
   const [editingId, setEditingId] = useState(null);
 
@@ -39,7 +47,11 @@ export default function Inventory() {
       setError("");
 
       const response =
-        await inventoryApi.list();
+        await inventoryApi.list({
+          page,
+          search,
+          stock_filter: stockFilter,
+        });
 
       const data =
         Array.isArray(response.data)
@@ -47,6 +59,20 @@ export default function Inventory() {
           : response.data?.results || [];
 
       setInventory(data);
+
+      setPagination(
+        Array.isArray(response.data)
+          ? {
+              count: data.length,
+              next: null,
+              previous: null,
+            }
+          : {
+              count: response.data.count || 0,
+              next: response.data.next || null,
+              previous: response.data.previous || null,
+            }
+      );
 
     } catch (err) {
 
@@ -69,14 +95,20 @@ export default function Inventory() {
 
 
   useEffect(() => {
-
     loadInventory();
+  }, [page, search, stockFilter]);
 
-  }, []);
+  // Reset to page 1 when search or stock filter changes.
+  useEffect(() => {
+    setPage(1);
+  }, [search, stockFilter]);
 
 
   // =========================================================
   // INVENTORY COUNTS
+  // =========================================================
+  // NOTE: These counts reflect only the currently loaded page of inventory,
+  // not database-wide totals. Use the dashboard stats endpoint for global counts.
   // =========================================================
 
   const counts = useMemo(() => {
@@ -112,83 +144,8 @@ export default function Inventory() {
   // =========================================================
   // FILTER + SEARCH
   // =========================================================
-
-  const filteredInventory =
-    useMemo(() => {
-
-      const query =
-        search.trim().toLowerCase();
-
-      return inventory.filter(
-        (item) => {
-
-          // -----------------------------------------------
-          // SEARCH
-          // -----------------------------------------------
-
-          const matchesSearch =
-            !query ||
-            item.product_name
-              ?.toLowerCase()
-              .includes(query) ||
-            item.sku
-              ?.toLowerCase()
-              .includes(query) ||
-            item.color_name
-              ?.toLowerCase()
-              .includes(query) ||
-            item.size_name
-              ?.toLowerCase()
-              .includes(query);
-
-
-          if (!matchesSearch) {
-            return false;
-          }
-
-
-          // -----------------------------------------------
-          // FILTER
-          // -----------------------------------------------
-
-          const stock =
-            Number(item.stock || 0);
-
-
-          if (filter === "IN_STOCK") {
-
-            return stock > 5;
-
-          }
-
-
-          if (filter === "LOW_STOCK") {
-
-            return (
-              stock > 0 &&
-              stock <= 5
-            );
-
-          }
-
-
-          if (filter === "OUT_OF_STOCK") {
-
-            return stock <= 0;
-
-          }
-
-
-          return true;
-
-        }
-      );
-
-    }, [
-      inventory,
-      search,
-      filter,
-    ]);
+  // Search and stock filtering are now handled server-side.
+  // `inventory` already holds the filtered, paginated page of results.
 
 
   // =========================================================
@@ -366,7 +323,7 @@ export default function Inventory() {
           <div>
 
             <small>
-              Total SKUs
+              Total SKUs (this page)
             </small>
 
             <b>
@@ -387,7 +344,7 @@ export default function Inventory() {
           <div>
 
             <small>
-              In Stock
+              In Stock (this page)
             </small>
 
             <b>
@@ -408,7 +365,7 @@ export default function Inventory() {
           <div>
 
             <small>
-              Low Stock
+              Low Stock (this page)
             </small>
 
             <b>
@@ -429,7 +386,7 @@ export default function Inventory() {
           <div>
 
             <small>
-              Out of Stock
+              Out of Stock (this page)
             </small>
 
             <b>
@@ -492,27 +449,27 @@ export default function Inventory() {
 
 
             <select
-              value={filter}
+              value={stockFilter}
               onChange={(event) =>
-                setFilter(
+                setStockFilter(
                   event.target.value
                 )
               }
             >
 
-              <option value="ALL">
+              <option value="">
                 All
               </option>
 
-              <option value="IN_STOCK">
+              <option value="in_stock">
                 In Stock
               </option>
 
-              <option value="LOW_STOCK">
+              <option value="low_stock">
                 Low Stock
               </option>
 
-              <option value="OUT_OF_STOCK">
+              <option value="out_of_stock">
                 Out of Stock
               </option>
 
@@ -534,7 +491,7 @@ export default function Inventory() {
 
         {!loading &&
           !error &&
-          filteredInventory.length === 0 && (
+          inventory.length === 0 && (
 
           <div className="empty-state">
 
@@ -548,7 +505,7 @@ export default function Inventory() {
 
 
         {!loading &&
-          filteredInventory.length > 0 && (
+          inventory.length > 0 && (
 
           <div className="inventory-table-wrapper">
 
@@ -597,7 +554,7 @@ export default function Inventory() {
 
               <tbody>
 
-                {filteredInventory.map(
+                {inventory.map(
                   (item) => {
 
                     const statusInfo =
@@ -811,6 +768,31 @@ export default function Inventory() {
 
           </div>
 
+        )}
+        {!loading && !error && pagination.count > 0 && (
+          <div className="inventory-pagination">
+            <span>
+              {pagination.count} variant{pagination.count === 1 ? "" : "s"}
+            </span>
+            <div>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!pagination.previous || loading}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!pagination.next || loading}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
 
       </Panel>

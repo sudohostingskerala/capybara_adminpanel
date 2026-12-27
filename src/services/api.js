@@ -482,12 +482,20 @@ export const adminInvoiceApi = {
   download: (id) => api.get(`/admin/invoices/${id}/download/`, { responseType: "blob" }),
 };
 
+// Staff-only dashboard statistics.
+export const dashboardApi = {
+  stats: () => api.get("/orders/admin/dashboard-stats/"),
+};
+
 // Inventory
 export const inventoryApi = {
 
-  list: () =>
+  list: (params) =>
     api.get(
-      "/products/admin/inventory/"
+      "/products/admin/inventory/",
+      {
+        params,
+      }
     ),
 
   update: (

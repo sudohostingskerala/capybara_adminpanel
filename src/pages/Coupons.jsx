@@ -20,7 +20,7 @@ export default function Coupons() {
   const load = useCallback(async () => {
     try {
       const { data } = await couponApi.list();
-      setRows(Array.isArray(data) ? data : data.results || []);
+      setRows(Array.isArray(data) ? data : data?.results || []);
       setError("");
     } catch (err) { setError(messageFor(err)); }
   }, []);

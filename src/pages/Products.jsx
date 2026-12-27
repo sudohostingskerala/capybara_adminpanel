@@ -16,6 +16,12 @@ export default function Products() {
 
   const [products, setProducts] = useState([]);
 
+  const [pagination, setPagination] = useState({
+    count: 0,
+    next: null,
+    previous: null,
+  });
+
   const [loading, setLoading] =
     useState(true);
 
@@ -24,6 +30,12 @@ export default function Products() {
 
   const [search, setSearch] =
     useState("");
+
+  const [ordering, setOrdering] =
+    useState("-created_at");
+
+  const [page, setPage] =
+    useState(1);
 
   const [deletingId, setDeletingId] =
     useState(null);
@@ -47,21 +59,37 @@ export default function Products() {
       setError("");
 
       const response =
-        await productAdminApi.list();
+        await productAdminApi.list({
+          page,
+          search,
+          ordering,
+        });
 
       console.log(
         "PRODUCTS FROM BACKEND:",
         response.data
       );
 
-
       const data =
         Array.isArray(response.data)
           ? response.data
           : response.data?.results || [];
 
-
       setProducts(data);
+
+      setPagination(
+        Array.isArray(response.data)
+          ? {
+              count: data.length,
+              next: null,
+              previous: null,
+            }
+          : {
+              count: response.data.count || 0,
+              next: response.data.next || null,
+              previous: response.data.previous || null,
+            }
+      );
 
     } catch (error) {
 
@@ -116,9 +144,14 @@ export default function Products() {
   // =========================================================
 
   useEffect(() => {
-  loadProducts();
-  loadCategories();
-}, []);
+    loadProducts();
+    loadCategories();
+  }, [page, search, ordering]);
+
+  // Reset to page 1 when search or ordering changes.
+  useEffect(() => {
+    setPage(1);
+  }, [search, ordering]);
 
 
   // =========================================================
@@ -187,53 +220,9 @@ export default function Products() {
   // =========================================================
   // SEARCH
   // =========================================================
+  // Search is now handled server-side by the SearchFilter backend.
+  // `products` already holds the filtered, paginated page of results.
 
-  const filteredProducts =
-    products.filter(
-      (product) => {
-
-        const searchText =
-          search
-            .trim()
-            .toLowerCase();
-
-        if (!searchText) {
-          return true;
-        }
-
-
-        const name =
-          String(
-            product.name || ""
-          ).toLowerCase();
-
-
-        const slug =
-          String(
-            product.slug || ""
-          ).toLowerCase();
-
-
-        const keywords =
-          String(
-            product.search_keywords ||
-              ""
-          ).toLowerCase();
-
-
-        return (
-          name.includes(
-            searchText
-          ) ||
-          slug.includes(
-            searchText
-          ) ||
-          keywords.includes(
-            searchText
-          )
-        );
-      }
-    );
 
 
   // =========================================================
@@ -528,7 +517,7 @@ export default function Products() {
 
         {!loading &&
           !error &&
-          filteredProducts.length ===
+          products.length ===
             0 && (
 
           <div className="empty-state">
@@ -548,7 +537,7 @@ export default function Products() {
 
         {!loading &&
           !error &&
-          filteredProducts.length >
+          products.length >
             0 && (
 
           <div
@@ -601,7 +590,7 @@ export default function Products() {
 
               <tbody>
 
-                {filteredProducts.map(
+                {products.map(
                   (product) => {
 
                     const image =
@@ -871,6 +860,31 @@ export default function Products() {
 
           </div>
 
+        )}
+        {!loading && !error && pagination.count > 0 && (
+          <div className="product-pagination">
+            <span>
+              {pagination.count} product{pagination.count === 1 ? "" : "s"}
+            </span>
+            <div>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!pagination.previous || loading}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!pagination.next || loading}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
 
       </Panel>

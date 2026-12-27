@@ -6,22 +6,22 @@ import {
 } from "../components/UI";
 
 import {
-  productAdminApi,
-  categoryApi,
+  dashboardApi,
   orderApi,
-  inventoryApi,
 } from "../services/api";
 
 
 export default function Dashboard() {
 
-  const [products, setProducts] = useState([]);
-
-  const [categories, setCategories] = useState([]);
-
-  const [orders, setOrders] = useState([]);
-
-  const [inventory, setInventory] = useState([]);
+  const [stats, setStats] = useState({
+    total_products: 0,
+    total_orders: 0,
+    total_categories: 0,
+    total_paid_sales: "0",
+    low_stock_count: 0,
+    out_of_stock_count: 0,
+    recent_orders: [],
+  });
 
   const [loading, setLoading] = useState(true);
 
@@ -41,92 +41,20 @@ export default function Dashboard() {
 
 
   // =========================================================
-  // LOAD DASHBOARD DATA
+  // LOAD DASHBOARD STATS
   // =========================================================
 
-  const loadDashboard = async () => {
+  const loadStats = async () => {
 
     try {
 
       setLoading(true);
-
       setError("");
 
+      const response =
+        await dashboardApi.stats();
 
-      const [
-        productsResponse,
-        categoriesResponse,
-        ordersResponse,
-        inventoryResponse,
-      ] = await Promise.all([
-
-        productAdminApi.list(),
-
-        categoryApi.list(),
-
-        orderApi.list(),
-
-        inventoryApi.list(),
-
-      ]);
-
-
-      // -----------------------------------------------------
-      // PRODUCTS
-      // -----------------------------------------------------
-
-      const productData =
-        Array.isArray(
-          productsResponse.data
-        )
-          ? productsResponse.data
-          : productsResponse.data?.results || [];
-
-
-      // -----------------------------------------------------
-      // CATEGORIES
-      // -----------------------------------------------------
-
-      const categoryData =
-        Array.isArray(
-          categoriesResponse.data
-        )
-          ? categoriesResponse.data
-          : categoriesResponse.data?.results || [];
-
-
-      // -----------------------------------------------------
-      // ORDERS
-      // -----------------------------------------------------
-
-      const orderData =
-        Array.isArray(
-          ordersResponse.data
-        )
-          ? ordersResponse.data
-          : ordersResponse.data?.results || [];
-
-
-      // -----------------------------------------------------
-      // INVENTORY
-      // -----------------------------------------------------
-
-      const inventoryData =
-        Array.isArray(
-          inventoryResponse.data
-        )
-          ? inventoryResponse.data
-          : inventoryResponse.data?.results || [];
-
-
-      setProducts(productData);
-
-      setCategories(categoryData);
-
-      setOrders(orderData);
-
-      setInventory(inventoryData);
-
+      setStats(response.data);
 
     } catch (err) {
 
@@ -137,9 +65,8 @@ export default function Dashboard() {
 
       setError(
         err.response?.data?.detail ||
-        "Unable to load dashboard data."
+          "Unable to load dashboard data."
       );
-
 
     } finally {
 
@@ -151,9 +78,7 @@ export default function Dashboard() {
 
 
   useEffect(() => {
-
-    loadDashboard();
-
+    loadStats();
   }, []);
 
   useEffect(() => {
@@ -165,105 +90,6 @@ export default function Dashboard() {
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
   }, [orderPeriod, orderStatus, analyticsYear, chartMonth, reportMonth, couponFilter]);
-
-
-  // =========================================================
-  // PAID ORDERS
-  // =========================================================
-
-  const paidOrders = useMemo(() => {
-
-    return orders.filter(
-      (order) =>
-        String(
-          order.payment_status || ""
-        ).toUpperCase() === "PAID"
-    );
-
-  }, [orders]);
-
-
-  // =========================================================
-  // SALES
-  // =========================================================
-
-  const totalSales = useMemo(() => {
-
-    return paidOrders.reduce(
-      (total, order) => {
-
-        return (
-          total +
-          Number(
-            order.total_amount || 0
-          )
-        );
-
-      },
-      0
-    );
-
-  }, [paidOrders]);
-
-
-  // =========================================================
-  // INVENTORY ALERTS
-  // =========================================================
-
-  const lowStockItems = useMemo(() => {
-
-    return inventory.filter(
-      (item) => {
-
-        const stock =
-          Number(
-            item.stock || 0
-          );
-
-        return (
-          stock > 0 &&
-          stock <= 5
-        );
-
-      }
-    );
-
-  }, [inventory]);
-
-
-  const outOfStockItems = useMemo(() => {
-
-    return inventory.filter(
-      (item) =>
-        Number(
-          item.stock || 0
-        ) <= 0
-    );
-
-  }, [inventory]);
-
-
-  // =========================================================
-  // RECENT ORDERS
-  // =========================================================
-
-  const recentOrders = useMemo(() => {
-
-    return [...orders]
-
-      .sort(
-        (a, b) =>
-          new Date(
-            b.created_at
-          ) -
-          new Date(
-            a.created_at
-          )
-      )
-
-      .slice(0, 5);
-
-  }, [orders]);
 
 
   // =========================================================
@@ -406,11 +232,11 @@ export default function Dashboard() {
 
   return (
     <>
-
       <Header
         title="Dashboard"
         desc="Overview of your store performance."
       />
+
 
 
       {/* =====================================================
@@ -424,6 +250,7 @@ export default function Dashboard() {
         </div>
 
       )}
+
 
 
       {/* =====================================================
@@ -450,12 +277,13 @@ export default function Dashboard() {
             <b>
               {loading
                 ? "—"
-                : orders.length}
+                : stats.total_orders}
             </b>
 
           </div>
 
         </div>
+
 
 
         {/* PRODUCTS */}
@@ -475,12 +303,13 @@ export default function Dashboard() {
             <b>
               {loading
                 ? "—"
-                : products.length}
+                : stats.total_products}
             </b>
 
           </div>
 
         </div>
+
 
 
         {/* CATEGORIES */}
@@ -500,12 +329,13 @@ export default function Dashboard() {
             <b>
               {loading
                 ? "—"
-                : categories.length}
+                : stats.total_categories}
             </b>
 
           </div>
 
         </div>
+
 
 
         {/* SALES */}
@@ -526,7 +356,7 @@ export default function Dashboard() {
               {loading
                 ? "—"
                 : formatMoney(
-                    totalSales
+                    stats.total_paid_sales
                   )}
             </b>
 
@@ -535,6 +365,7 @@ export default function Dashboard() {
         </div>
 
       </div>
+
 
 
       {/* =====================================================
@@ -554,8 +385,7 @@ export default function Dashboard() {
                 ? `${orderStatusDescription} this week, Monday through Sunday.`
                 : orderPeriod === "month"
                   ? `Daily ${orderStatusDescription} for ${new Date(analyticsYear, chartMonth - 1).toLocaleString("en-US", { month: "long" })} ${analyticsYear}.`
-                  : `${orderStatusDescription} by month for ${analyticsYear}.`}
-            </small>
+                  : `${orderStatusDescription} by month for ${analyticsYear}.`}             </small>
 
           </div>
 
@@ -568,14 +398,13 @@ export default function Dashboard() {
               <option value="all">All Orders</option><option value="paid">Paid Orders</option><option value="cancelled">Cancelled Orders</option><option value="returned">Returned / Refunded</option>
             </select>
             {orderPeriod !== "week" && <select aria-label="Order chart year" value={analyticsYear} onChange={(event) => setAnalyticsYear(Number(event.target.value))}>
-              {Array.from({ length: 11 }, (_, index) => new Date().getFullYear() - index).map((year) => <option key={year} value={year}>{year}</option>)}
-            </select>}
+              {Array.from({ length: 11 }, (_, index) => new Date().getFullYear() - index).map((year) => <option key={year} value={year}>{year}</option>)}</select>}
             {orderPeriod === "month" && <select aria-label="Order chart month" value={chartMonth} onChange={(event) => setChartMonth(Number(event.target.value))}>
-              {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => <option key={month} value={month}>{new Date(2000, month - 1).toLocaleString("en-US", { month: "long" })}</option>)}
-            </select>}
+              {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => <option key={month} value={month}>{new Date(2000, month - 1).toLocaleString("en-US", { month: "long" })}</option>)}</select>}
           </div>
 
         </div>
+
 
 
         <div className="sales-chart">
@@ -615,6 +444,7 @@ export default function Dashboard() {
                   </div>
 
 
+
                   <div className="sales-chart-bar-wrap">
 
                     <div
@@ -626,6 +456,7 @@ export default function Dashboard() {
                     />
 
                   </div>
+
 
 
                   <small>
@@ -642,6 +473,7 @@ export default function Dashboard() {
         </div>
 
       </Panel>
+
 
 
       <Panel>
@@ -666,6 +498,8 @@ export default function Dashboard() {
           </table></div>
         </>}
       </Panel>
+
+
 
       {/* =====================================================
           LOWER GRID
@@ -697,13 +531,14 @@ export default function Dashboard() {
           </div>
 
 
+
           {loading ? (
 
             <div className="empty-state">
               Loading orders...
             </div>
 
-          ) : recentOrders.length === 0 ? (
+          ) : stats.recent_orders.length === 0 ? (
 
             <div className="empty-state">
               No orders found.
@@ -713,7 +548,7 @@ export default function Dashboard() {
 
             <div className="dashboard-order-list">
 
-              {recentOrders.map(
+              {stats.recent_orders.map(
                 (order) => (
 
                   <div
@@ -734,6 +569,7 @@ export default function Dashboard() {
                       </small>
 
                     </div>
+
 
 
                     <div>
@@ -769,6 +605,7 @@ export default function Dashboard() {
         </Panel>
 
 
+
         {/* ===================================================
             INVENTORY ALERTS
         =================================================== */}
@@ -792,6 +629,7 @@ export default function Dashboard() {
           </div>
 
 
+
           {loading ? (
 
             <div className="empty-state">
@@ -799,8 +637,8 @@ export default function Dashboard() {
             </div>
 
           ) : (
-            lowStockItems.length === 0 &&
-            outOfStockItems.length === 0
+            stats.low_stock_count === 0 &&
+            stats.out_of_stock_count === 0
           ) ? (
 
             <div className="dashboard-inventory-good">
@@ -823,7 +661,8 @@ export default function Dashboard() {
 
             <div className="dashboard-alert-list">
 
-              {outOfStockItems
+
+              {stats.recent_out_of_stock
                 .slice(0, 4)
                 .map(
                   (item) => (
@@ -861,13 +700,13 @@ export default function Dashboard() {
                 )}
 
 
-              {lowStockItems
+              {stats.recent_low_stock
                 .slice(
                   0,
                   Math.max(
                     0,
-                    5 -
-                    outOfStockItems.length
+                    4 -
+                    stats.recent_out_of_stock.length
                   )
                 )
                 .map(
