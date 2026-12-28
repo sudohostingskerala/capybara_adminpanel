@@ -559,5 +559,32 @@ export const couponApi = {
 };
 
 
+// =========================================================
+// ADMIN SIZE CHART API (Phase 2)
+// =========================================================
+
+export const sizeChartApi = {
+  list: () => api.get("/products/admin/size-charts/"),
+
+  detail: (id) => api.get(`/products/admin/size-charts/${id}/`),
+
+  create: (data) => api.post("/products/admin/size-charts/", data),
+
+  update: (id, data) => api.patch(`/products/admin/size-charts/${id}/`, data),
+
+  remove: (id) => api.delete(`/products/admin/size-charts/${id}/`),
+};
+
+export const sizeChartAssignmentApi = {
+  list: (params) => api.get("/products/admin/size-chart-assignments/", { params }),
+
+  create: (data) => api.post("/products/admin/size-chart-assignments/", data),
+
+  update: (id, data) =>
+    api.patch(`/products/admin/size-chart-assignments/${id}/`, data),
+
+  remove: (id) => api.delete(`/products/admin/size-chart-assignments/${id}/`),
+};
+
 export default api;
 

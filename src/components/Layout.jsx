@@ -10,6 +10,8 @@ const links = [
   ["Products", "/admin/products", "▣"],
   ["Colors & Sizes", "/admin/colors-sizes", "◉"],
   ["Categories", "/admin/categories", "◇"],
+  ["Size Charts", "/admin/size-charts", "▦"],
+  ["Size Chart Assignments", "/admin/size-chart-assignments", "≡"],
   ["Orders", "/admin/orders", "🛒"],
   ["Coupons", "/admin/coupons", "%"],
   ["Invoices", "/admin/invoices", "▧"],

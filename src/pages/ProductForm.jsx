@@ -8,6 +8,7 @@ import {
   colorApi,
   sizeApi,
   productAdminApi,
+  sizeChartApi,
 } from "../services/api";
 
 
@@ -87,6 +88,17 @@ export default function ProductForm() {
 
 
   // =========================================================
+  // SIZE CHARTS (optional product-specific chart)
+  // =========================================================
+
+  const [sizeCharts, setSizeCharts] =
+    useState([]);
+
+  const [sizeChartError, setSizeChartError] =
+    useState("");
+
+
+  // =========================================================
   // COLORS
   // =========================================================
 
@@ -124,6 +136,7 @@ export default function ProductForm() {
       slug: "",
       search_keywords: "",
       category: "",
+      size_chart: "",
       description: "",
       material: "",
       care_instruction: "",
@@ -201,6 +214,47 @@ export default function ProductForm() {
 
 
     loadCategories();
+
+  }, []);
+
+
+  // =========================================================
+  // LOAD SIZE CHARTS
+  // =========================================================
+
+  useEffect(() => {
+
+    const loadSizeCharts = async () => {
+
+      try {
+
+        setSizeChartError("");
+
+        const response =
+          await sizeChartApi.list();
+
+        const data =
+          Array.isArray(response.data)
+            ? response.data
+            : response.data?.results || [];
+
+        setSizeCharts(data);
+
+      } catch (error) {
+
+        console.error(
+          "SIZE CHART API ERROR:",
+          error.response?.data || error
+        );
+
+        setSizeChartError(
+          "Unable to load size charts."
+        );
+
+      }
+    };
+
+    loadSizeCharts();
 
   }, []);
 
@@ -341,6 +395,12 @@ export default function ProductForm() {
             data.category !== null &&
             data.category !== undefined
               ? String(data.category)
+              : "",
+
+          size_chart:
+            data.size_chart !== null &&
+            data.size_chart !== undefined
+              ? String(data.size_chart)
               : "",
 
           description:
@@ -1138,6 +1198,11 @@ const setPrimaryImage = (
         )
       );
 
+      formData.append(
+        "size_chart",
+        product.size_chart ? String(product.size_chart) : ""
+      );
+
 
       // -----------------------------------------------------
       // COLORS
@@ -1750,6 +1815,77 @@ const setPrimaryImage = (
 
               </label>
 
+
+              {/* SIZE CHART (optional product-specific chart) */}
+
+              <label>
+
+                Size Chart
+
+                <select
+                  value={
+                    product.size_chart
+                  }
+
+                  onChange={(
+                    event
+                  ) =>
+                    updateProduct(
+                      "size_chart",
+                      event.target.value
+                    )
+                  }
+                >
+
+                  <option value="">
+
+                    No product-specific chart
+
+                  </option>
+
+                  {sizeCharts.map(
+                    (chart) => (
+
+                      <option
+                        key={
+                          chart.id
+                        }
+
+                        value={
+                          chart.id
+                        }
+                      >
+                        {
+                          chart.name
+                        }
+                      </option>
+
+                    )
+                  )}
+
+                </select>
+
+                <small className="product-field-help">
+                  Optional. Overrides any category size chart for this product.
+                </small>
+
+                {sizeChartError && (
+
+                  <small
+                    className="product-field-help"
+                    style={{
+                      color:
+                        "#d9534f",
+                    }}
+                  >
+                    {
+                      sizeChartError
+                    }
+                  </small>
+
+                )}
+
+              </label>
 
               {/* DESCRIPTION */}
 

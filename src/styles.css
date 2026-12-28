@@ -6033,3 +6033,25 @@ svg {
 .coupon-sales-table th, .coupon-sales-table td { padding: 11px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .coupon-sales-table th { color: var(--muted); font-weight: 600; }
 @media (max-width: 680px) { .dashboard-section-header { align-items: flex-start; flex-direction: column; } .coupon-report-stats { flex-wrap: wrap; } }
+
+/* ============================================================
+   SIZE CHARTS (Phase 4)
+   ============================================================ */
+.size-chart-list-wrap { overflow-x: auto; }
+.size-chart-list-table { width: 100%; border-collapse: collapse; text-align: left; }
+.size-chart-list-table th, .size-chart-list-table td { padding: 11px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.size-chart-list-table th { color: var(--muted); font-weight: 600; }
+.size-chart-list-table select { min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--text); }
+.size-chart-row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.size-chart-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 16px; align-items: end; }
+@media (max-width: 680px) { .size-chart-meta-grid { grid-template-columns: 1fr; } }
+.size-chart-matrix-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.size-chart-matrix-hint { color: var(--muted); font-size: 13px; }
+.size-chart-matrix-wrap { overflow-x: auto; margin-top: 12px; }
+.size-chart-matrix { width: max-content; min-width: 100%; border-collapse: collapse; }
+.size-chart-matrix th, .size-chart-matrix td { border: 1px solid var(--border); padding: 8px; vertical-align: top; background: #fff; }
+.size-chart-matrix input { width: 100%; min-width: 84px; min-height: 36px; padding: 7px 9px; border: 1px solid #d5ddd6; border-radius: 6px; background: #fff; color: #263329; }
+.size-chart-size-head { min-width: 220px; }
+.size-chart-col-controls, .size-chart-row-controls { display: grid; gap: 8px; }
+.size-chart-col-controls input, .size-chart-row-controls input { min-width: 110px; }
+.size-chart-row-controls { min-width: 200px; }

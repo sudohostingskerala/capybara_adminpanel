@@ -24,6 +24,9 @@ import ColorSize from "./pages/ColorSize";
 import TrustTexts from "./pages/TrustTexts";
 import Invoices from "./pages/Invoices";
 import Coupons from "./pages/Coupons";
+import SizeCharts from "./pages/SizeCharts";
+import SizeChartEditor from "./pages/SizeChartEditor";
+import SizeChartAssignments from "./pages/SizeChartAssignments";
 
 export default function App() {
   return (
@@ -152,6 +155,27 @@ export default function App() {
         <Route
           path="colors-sizes"
           element={<ColorSize />}
+        />
+
+        {/* Size Charts */}
+        <Route
+          path="size-charts"
+          element={<SizeCharts />}
+        />
+
+        <Route
+          path="size-charts/new"
+          element={<SizeChartEditor />}
+        />
+
+        <Route
+          path="size-charts/:id/edit"
+          element={<SizeChartEditor />}
+        />
+
+        <Route
+          path="size-chart-assignments"
+          element={<SizeChartAssignments />}
         />
 
       </Route>

@@ -6,7 +6,11 @@ import {
   Panel,
 } from "../components/UI";
 
-import { categoryApi } from "../services/api";
+import {
+  categoryApi,
+  sizeChartApi,
+  sizeChartAssignmentApi,
+} from "../services/api";
 
 
 export default function CategoryForm() {
@@ -33,9 +37,13 @@ export default function CategoryForm() {
     slug: "",
     description: "",
     parent: "",
+    size_chart: "",
     is_featured: false,
     is_active: true,
   });
+
+  const [sizeCharts, setSizeCharts] = useState([]);
+  const [existingAssignment, setExistingAssignment] = useState(null);
 
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState("");
@@ -98,6 +106,11 @@ export default function CategoryForm() {
         slug: category.slug || "",
         description: category.description || "",
         parent: category.parent || "",
+        size_chart:
+          category.size_chart !== null &&
+          category.size_chart !== undefined
+            ? String(category.size_chart)
+            : "",
         is_featured: Boolean(category.is_featured),
         is_active: category.is_active !== false,
       });
@@ -134,6 +147,68 @@ export default function CategoryForm() {
 
     loadCategories();
     loadCategory();
+
+  }, [id]);
+
+
+  // =========================================================
+  // LOAD SIZE CHARTS + EXISTING ASSIGNMENT (edit mode)
+  // =========================================================
+
+  useEffect(() => {
+
+    const loadSizeChartData = async () => {
+
+      try {
+
+        const response = await sizeChartApi.list();
+
+        const data =
+          Array.isArray(response.data)
+            ? response.data
+            : response.data?.results || [];
+
+        setSizeCharts(data);
+
+      } catch (err) {
+
+        console.error(
+          "SIZE CHART LIST ERROR:",
+          err.response?.data || err
+        );
+
+      }
+
+      if (!isEditMode) return;
+
+      try {
+
+        const response =
+          await sizeChartAssignmentApi.list({ page_size: 200 });
+
+        const assignments =
+          Array.isArray(response.data)
+            ? response.data
+            : response.data?.results || [];
+
+        const match = assignments.find(
+          (assignment) =>
+            String(assignment.category) === String(id)
+        );
+
+        if (match) setExistingAssignment(match);
+
+      } catch (err) {
+
+        console.error(
+          "SIZE CHART ASSIGNMENT ERROR:",
+          err.response?.data || err
+        );
+
+      }
+    };
+
+    loadSizeChartData();
 
   }, [id]);
 
@@ -296,6 +371,8 @@ export default function CategoryForm() {
       // UPDATE / CREATE
       // -------------------------------------------------------
 
+      let savedCategoryId = id;
+
       if (isEditMode) {
 
         if (removeExistingImage) {
@@ -314,9 +391,48 @@ export default function CategoryForm() {
 
       } else {
 
-        await categoryApi.create(
+        const createResponse = await categoryApi.create(
           formData
         );
+
+        savedCategoryId = createResponse.data?.id;
+
+      }
+
+      // -------------------------------------------------------
+      // SIZE CHART ASSIGNMENT (existing assignment API; JSON so an
+      // explicit null/clear can be expressed, unlike multipart)
+      // -------------------------------------------------------
+
+      if (savedCategoryId) {
+
+        if (form.size_chart) {
+
+          const chartId = Number(form.size_chart);
+
+          if (existingAssignment) {
+
+            await sizeChartAssignmentApi.update(
+              existingAssignment.id,
+              { size_chart: chartId }
+            );
+
+          } else {
+
+            await sizeChartAssignmentApi.create({
+              category: Number(savedCategoryId),
+              size_chart: chartId,
+            });
+
+          }
+
+        } else if (existingAssignment) {
+
+          await sizeChartAssignmentApi.remove(
+            existingAssignment.id
+          );
+
+        }
 
       }
 
@@ -580,6 +696,46 @@ export default function CategoryForm() {
                   <small>
                     Choose a parent if this is a
                     sub-category.
+                  </small>
+
+                </label>
+
+
+                {/* SIZE CHART ASSIGNMENT */}
+
+                <label className="category-field">
+
+                  Category Size Chart
+
+                  <select
+                    name="size_chart"
+                    value={form.size_chart}
+                    onChange={handleChange}
+                  >
+
+                    <option value="">
+                      No explicit chart (inherit from ancestor)
+                    </option>
+
+                    {sizeCharts.map(
+                      (chart) => (
+
+                        <option
+                          key={chart.id}
+                          value={chart.id}
+                        >
+                          {chart.name}
+                        </option>
+
+                      )
+                    )}
+
+                  </select>
+
+                  <small>
+                    Optional. Without an explicit chart, products in
+                    this category may inherit one from an ancestor
+                    category.
                   </small>
 
                 </label>
