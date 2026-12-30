@@ -198,7 +198,7 @@ export default function SizeChartEditor() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="size-chart-editor">
         <Panel>
           <h3>Chart Details</h3>
           <div className="size-chart-meta-grid">
@@ -232,12 +232,13 @@ export default function SizeChartEditor() {
               Description
               <textarea
                 name="description"
+                rows="3"
                 value={form.description}
                 onChange={handleChange}
                 placeholder="Optional description shown with the chart"
               />
             </label>
-            <label className="category-toggle">
+            <label className="category-toggle size-chart-active">
               <div className="category-toggle-text">
                 <strong>Active</strong>
                 <small>Inactive charts are not resolved for shoppers.</small>
@@ -255,17 +256,18 @@ export default function SizeChartEditor() {
 
         <Panel>
           <h3>Chart Image</h3>
+          <div className="size-chart-panel-body">
           <p className="size-chart-matrix-hint">
             JPEG, PNG, or WebP, up to 5 MB. Uploading a new image replaces
             the current one when you save.
           </p>
 
           {shownImage ? (
-            <div className="category-image-preview">
+            <div className="category-image-preview size-chart-preview">
               <img src={shownImage} alt={form.name || "Size chart"} />
             </div>
           ) : (
-            <p className="empty">No image uploaded for this chart yet.</p>
+            <p className="size-chart-no-image">No image uploaded for this chart yet.</p>
           )}
 
           {fileError && (
@@ -305,6 +307,7 @@ export default function SizeChartEditor() {
             {removeImage && (
               <span className="badge">Image will be removed on save</span>
             )}
+          </div>
           </div>
         </Panel>
 

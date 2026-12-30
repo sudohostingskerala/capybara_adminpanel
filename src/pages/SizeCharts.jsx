@@ -57,7 +57,7 @@ export default function SizeCharts() {
     <>
       <Header
         title="Size Charts"
-        desc="Measurement matrices assigned to products and categories."
+        desc="Uploaded chart images assigned to products and categories."
       >
         <Link className="btn" to="/admin/size-charts/new">
           + New Size Chart
