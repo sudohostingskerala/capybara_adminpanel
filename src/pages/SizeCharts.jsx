@@ -88,8 +88,7 @@ export default function SizeCharts() {
                   <th>Name</th>
                   <th>Slug</th>
                   <th>Description</th>
-                  <th>Columns</th>
-                  <th>Rows</th>
+                  <th>Image</th>
                   <th>Products</th>
                   <th>Categories</th>
                   <th>Status</th>
@@ -102,8 +101,17 @@ export default function SizeCharts() {
                     <td>{chart.name}</td>
                     <td>{chart.slug}</td>
                     <td>{chart.description || "—"}</td>
-                    <td>{chart.column_count ?? "—"}</td>
-                    <td>{chart.row_count ?? "—"}</td>
+                    <td>
+                      {chart.image ? (
+                        <img
+                          className="size-chart-thumb"
+                          src={chart.image}
+                          alt={chart.name}
+                        />
+                      ) : (
+                        "No image"
+                      )}
+                    </td>
                     <td>{chart.product_usage_count ?? "—"}</td>
                     <td>{chart.category_usage_count ?? "—"}</td>
                     <td>{chart.is_active ? "Active" : "Inactive"}</td>

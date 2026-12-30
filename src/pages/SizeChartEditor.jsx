@@ -1,39 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Header, Panel } from "../components/UI";
 import { sizeChartApi } from "../services/api";
-import {
-  buildSizeChartPayload,
-  cellKey,
-  chartToMatrixState,
-  flattenApiErrors,
-  getApiErrorMessage,
-  makeClientKey,
-  validateMatrix,
-} from "../utils/sizeChart";
+import { flattenApiErrors, getApiErrorMessage } from "../utils/sizeChart";
 
-function emptyRow() {
-  const clientKey = makeClientKey("row");
-  return {
-    key: `new:${clientKey}`,
-    client_key: clientKey,
-    size_label: "",
-    age_range: "",
-    is_active: true,
-  };
-}
+// Image-based size chart editor. The former matrix editor
+// (rows/columns/cells) is dormant legacy: utils/sizeChart.js still
+// contains the old payload builder, but this page no longer uses it.
 
-function emptyColumn() {
-  const clientKey = makeClientKey("col");
-  return {
-    key: `new:${clientKey}`,
-    client_key: clientKey,
-    label: "",
-    unit: "cm",
-    is_active: true,
-  };
-}
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function slugify(value) {
   return value
@@ -48,70 +24,40 @@ export default function SizeChartEditor() {
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
 
-  const [chart, setChart] = useState({
+  const [form, setForm] = useState({
     name: "",
     slug: "",
     description: "",
     is_active: true,
   });
-  const [columns, setColumns] = useState(() => [emptyColumn()]);
-  const [rows, setRows] = useState(() => [emptyRow()]);
-  const [cells, setCells] = useState({});
+  const [existingImage, setExistingImage] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [preview, setPreview] = useState("");
+  const [removeImage, setRemoveImage] = useState(false);
+  const [fileError, setFileError] = useState("");
 
   const [loading, setLoading] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState([]);
 
-  const initialSnapshot = useRef("");
-
-  const snapshot = useMemo(
-    () => JSON.stringify({ chart, columns, rows, cells }),
-    [chart, columns, rows, cells]
-  );
-  const isDirty =
-    initialSnapshot.current !== "" && snapshot !== initialSnapshot.current;
-
   useEffect(() => {
-    const warn = (event) => {
-      if (!isDirty) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [isDirty]);
-
-  const applyChart = (data) => {
-    const matrix = chartToMatrixState(data);
-    setChart({
-      name: data.name || "",
-      slug: data.slug || "",
-      description: data.description || "",
-      is_active: data.is_active !== false,
-    });
-    setColumns(matrix.columns.length ? matrix.columns : [emptyColumn()]);
-    setRows(matrix.rows.length ? matrix.rows : [emptyRow()]);
-    setCells(matrix.cells);
-  };
-
-  useEffect(() => {
-    if (!isEditMode) {
-      initialSnapshot.current = JSON.stringify({
-        chart,
-        columns,
-        rows,
-        cells,
-      });
-      return;
-    }
+    if (!isEditMode) return;
     let cancelled = false;
     (async () => {
       try {
         setLoading(true);
         setError("");
         const response = await sizeChartApi.detail(id);
-        if (!cancelled) applyChart(response.data);
+        if (cancelled) return;
+        const chart = response.data;
+        setForm({
+          name: chart.name || "",
+          slug: chart.slug || "",
+          description: chart.description || "",
+          is_active: chart.is_active !== false,
+        });
+        setExistingImage(chart.image || "");
       } catch (err) {
         if (!cancelled)
           setError(getApiErrorMessage(err, "Unable to load size chart."));
@@ -122,113 +68,83 @@ export default function SizeChartEditor() {
     return () => {
       cancelled = true;
     };
-    // Initial snapshot is captured once state settles below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, isEditMode]);
 
   useEffect(() => {
-    if (!loading && initialSnapshot.current === "") {
-      initialSnapshot.current = snapshot;
-    }
-  }, [loading, snapshot]);
+    return () => {
+      if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
 
-  const setChartField = (field, value) =>
-    setChart((prev) => ({ ...prev, [field]: value }));
-
-  const updateItem = (setter, key, field, value) =>
-    setter((prev) =>
-      prev.map((item) => (item.key === key ? { ...item, [field]: value } : item))
-    );
-
-  const moveItem = (setter, key, direction) =>
-    setter((prev) => {
-      const index = prev.findIndex((item) => item.key === key);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-
-  const removeRow = (row) => {
-    const dependent = Object.keys(cells).filter((key) =>
-      key.startsWith(`${row.key}|`)
-    ).length;
-    if (
-      row.id &&
-      dependent > 0 &&
-      !window.confirm(
-        `Remove size "${row.size_label}"? Its ${dependent} cell value(s) will be deleted when you save.`
-      )
-    ) {
-      return;
-    }
-    setRows((prev) => prev.filter((item) => item.key !== row.key));
-    setCells((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).filter(([key]) => !key.startsWith(`${row.key}|`))
-      )
-    );
-  };
-
-  const removeColumn = (column) => {
-    const dependent = Object.keys(cells).filter((key) =>
-      key.endsWith(`|${column.key}`)
-    ).length;
-    if (
-      column.id &&
-      dependent > 0 &&
-      !window.confirm(
-        `Remove measurement "${column.label}"? Its ${dependent} cell value(s) will be deleted when you save.`
-      )
-    ) {
-      return;
-    }
-    setColumns((prev) => prev.filter((item) => item.key !== column.key));
-    setCells((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).filter(([key]) => !key.endsWith(`|${column.key}`))
-      )
-    );
-  };
-
-  const setCellValue = (rowKey, colKey, value) => {
-    const key = cellKey(rowKey, colKey);
-    setCells((prev) => ({
+  const handleChange = (event) => {
+    const { name, value, type, checked } = event.target;
+    setForm((prev) => ({
       ...prev,
-      [key]: { ...(prev[key] || {}), value },
+      [name]: type === "checkbox" ? checked : value,
     }));
+  };
+
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
+    setFileError("");
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setFileError("Please choose a JPEG, PNG, or WebP image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setFileError("Image must be at most 5 MB.");
+      event.target.value = "";
+      return;
+    }
+    setSelectedFile(file);
+    setRemoveImage(false);
+    setPreview(URL.createObjectURL(file));
+    event.target.value = "";
+  };
+
+  const clearImageSelection = () => {
+    setSelectedFile(null);
+    setPreview("");
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
     setFieldErrors([]);
+    setFileError("");
 
-    if (!chart.name.trim()) {
+    if (!form.name.trim()) {
       setError("Chart name is required.");
       return;
     }
-    const problems = validateMatrix(columns, rows);
-    if (problems.length) {
-      setFieldErrors(problems);
+    if (selectedFile && removeImage) {
+      setFileError("Choose either a replacement image or remove the existing image, not both.");
       return;
     }
 
-    const payload = buildSizeChartPayload({ chart, columns, rows, cells });
-    if (!payload.slug) payload.slug = slugify(payload.name);
+    const formData = new FormData();
+    formData.append("name", form.name.trim());
+    formData.append("slug", form.slug.trim() || slugify(form.name));
+    formData.append("description", form.description || "");
+    formData.append("is_active", String(form.is_active));
+    if (selectedFile) formData.append("image", selectedFile);
+    if (removeImage) formData.append("remove_image", "true");
 
     try {
       setSaving(true);
       const response = isEditMode
-        ? await sizeChartApi.update(id, payload)
-        : await sizeChartApi.create(payload);
-      applyChart(response.data);
-      initialSnapshot.current = "";
+        ? await sizeChartApi.update(id, formData)
+        : await sizeChartApi.create(formData);
       if (!isEditMode) {
         navigate(`/admin/size-charts/${response.data.id}/edit`, {
           replace: true,
         });
+      } else {
+        setExistingImage(response.data.image || "");
+        clearImageSelection();
+        setRemoveImage(false);
       }
     } catch (err) {
       const messages = flattenApiErrors(err.response?.data);
@@ -242,15 +158,7 @@ export default function SizeChartEditor() {
     }
   };
 
-  const handleCancel = () => {
-    if (
-      isDirty &&
-      !window.confirm("Discard unsaved size chart changes?")
-    ) {
-      return;
-    }
-    navigate("/admin/size-charts");
-  };
+  const shownImage = preview || (!removeImage ? existingImage : "");
 
   if (loading) {
     return (
@@ -267,7 +175,7 @@ export default function SizeChartEditor() {
     <>
       <Header
         title={isEditMode ? "Edit Size Chart" : "New Size Chart"}
-        desc="Rows are sizes; columns are measurements. Order here is the order shown to customers."
+        desc="Upload the size-chart image customers will see for products assigned this chart."
       >
         <Link className="btn secondary" to="/admin/size-charts">
           All Size Charts
@@ -292,12 +200,14 @@ export default function SizeChartEditor() {
 
       <form onSubmit={handleSubmit}>
         <Panel>
+          <h3>Chart Details</h3>
           <div className="size-chart-meta-grid">
             <label className="category-field">
               Chart name *
               <input
-                value={chart.name}
-                onChange={(e) => setChartField("name", e.target.value)}
+                name="name"
+                value={form.name}
+                onChange={handleChange}
                 placeholder="e.g. Kids Dresses"
                 required
               />
@@ -305,21 +215,26 @@ export default function SizeChartEditor() {
             <label className="category-field">
               Slug *
               <input
-                value={chart.slug}
-                onChange={(e) => setChartField("slug", e.target.value)}
+                name="slug"
+                value={form.slug}
+                onChange={handleChange}
                 onBlur={() =>
-                  setChartField("slug", chart.slug.trim() || slugify(chart.name))
+                  setForm((prev) => ({
+                    ...prev,
+                    slug: prev.slug.trim() || slugify(prev.name),
+                  }))
                 }
                 placeholder="kids-dresses"
                 required
               />
             </label>
-            <label className="category-field">
+            <label className="category-field" style={{ gridColumn: "1 / -1" }}>
               Description
-              <input
-                value={chart.description}
-                onChange={(e) => setChartField("description", e.target.value)}
-                placeholder="Optional description"
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                placeholder="Optional description shown with the chart"
               />
             </label>
             <label className="category-toggle">
@@ -329,8 +244,9 @@ export default function SizeChartEditor() {
               </div>
               <input
                 type="checkbox"
-                checked={chart.is_active}
-                onChange={(e) => setChartField("is_active", e.target.checked)}
+                name="is_active"
+                checked={form.is_active}
+                onChange={handleChange}
               />
               <span className="category-toggle-ui" />
             </label>
@@ -338,169 +254,65 @@ export default function SizeChartEditor() {
         </Panel>
 
         <Panel>
-          <div className="size-chart-matrix-head">
-            <h3>Measurement Matrix</h3>
-            <div className="size-chart-row-actions">
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => setRows((prev) => [...prev, emptyRow()])}
-              >
-                + Add Size Row
-              </button>
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => setColumns((prev) => [...prev, emptyColumn()])}
-              >
-                + Add Measurement Column
-              </button>
-            </div>
-          </div>
+          <h3>Chart Image</h3>
           <p className="size-chart-matrix-hint">
-            Items marked <span className="badge">New</span> are created on
-            save. Removing a saved row or column deletes its cells when you
-            save.
+            JPEG, PNG, or WebP, up to 5 MB. Uploading a new image replaces
+            the current one when you save.
           </p>
 
-          <div className="size-chart-matrix-wrap">
-            <table className="size-chart-matrix">
-              <thead>
-                <tr>
-                  <th className="size-chart-size-head">Size / Age range</th>
-                  {columns.map((column, colIndex) => (
-                    <th key={column.key}>
-                      <div className="size-chart-col-controls">
-                        <input
-                          aria-label="Measurement label"
-                          value={column.label}
-                          onChange={(e) =>
-                            updateItem(setColumns, column.key, "label", e.target.value)
-                          }
-                          placeholder="Measurement"
-                        />
-                        <input
-                          aria-label="Unit"
-                          value={column.unit}
-                          onChange={(e) =>
-                            updateItem(setColumns, column.key, "unit", e.target.value)
-                          }
-                          placeholder="cm"
-                        />
-                        {!column.id && <span className="badge">New</span>}
-                        <div className="size-chart-row-actions">
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={colIndex === 0}
-                            onClick={() => moveItem(setColumns, column.key, -1)}
-                          >
-                            ←
-                          </button>
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={colIndex === columns.length - 1}
-                            onClick={() => moveItem(setColumns, column.key, 1)}
-                          >
-                            →
-                          </button>
-                          <button
-                            type="button"
-                            className="btn danger"
-                            onClick={() => removeColumn(column)}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, rowIndex) => (
-                  <tr key={row.key}>
-                    <th>
-                      <div className="size-chart-row-controls">
-                        <input
-                          aria-label="Size label"
-                          value={row.size_label}
-                          onChange={(e) =>
-                            updateItem(setRows, row.key, "size_label", e.target.value)
-                          }
-                          placeholder="Size e.g. 12"
-                        />
-                        <input
-                          aria-label="Age range"
-                          value={row.age_range}
-                          onChange={(e) =>
-                            updateItem(setRows, row.key, "age_range", e.target.value)
-                          }
-                          placeholder="Age range e.g. 1-2Y"
-                        />
-                        {!row.id && <span className="badge">New</span>}
-                        <div className="size-chart-row-actions">
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={rowIndex === 0}
-                            onClick={() => moveItem(setRows, row.key, -1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            className="btn secondary"
-                            disabled={rowIndex === rows.length - 1}
-                            onClick={() => moveItem(setRows, row.key, 1)}
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            className="btn danger"
-                            onClick={() => removeRow(row)}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    </th>
-                    {columns.map((column) => {
-                      const entry = cells[cellKey(row.key, column.key)];
-                      return (
-                        <td key={column.key}>
-                          <input
-                            aria-label={`${row.size_label || "Size"} ${column.label || "measurement"} value`}
-                            inputMode="decimal"
-                            value={entry?.value ?? ""}
-                            onChange={(e) =>
-                              setCellValue(row.key, column.key, e.target.value)
-                            }
-                            placeholder="—"
-                          />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {shownImage ? (
+            <div className="category-image-preview">
+              <img src={shownImage} alt={form.name || "Size chart"} />
+            </div>
+          ) : (
+            <p className="empty">No image uploaded for this chart yet.</p>
+          )}
+
+          {fileError && (
+            <div className="color-size-error" role="alert">
+              {fileError}
+            </div>
+          )}
+
+          <div className="size-chart-row-actions" style={{ marginTop: "12px" }}>
+            <label className="category-upload">
+              <strong>{existingImage || selectedFile ? "Replace Image" : "Choose Image"}</strong>
+              <small>PNG, JPG or WEBP (max 5 MB)</small>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={handleFileChange}
+              />
+            </label>
+            {selectedFile && (
+              <button type="button" className="btn secondary" onClick={clearImageSelection}>
+                Cancel replacement
+              </button>
+            )}
+            {(existingImage || selectedFile) && !removeImage && (
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  clearImageSelection();
+                  setRemoveImage(true);
+                }}
+              >
+                Remove image
+              </button>
+            )}
+            {removeImage && (
+              <span className="badge">Image will be removed on save</span>
+            )}
           </div>
-          {rows.length === 0 && (
-            <p className="empty">No size rows. Add a row to continue.</p>
-          )}
-          {columns.length === 0 && (
-            <p className="empty">No measurement columns. Add a column to continue.</p>
-          )}
         </Panel>
 
         <div className="category-form-actions">
           <button
             type="button"
             className="btn secondary"
-            onClick={handleCancel}
+            onClick={() => navigate("/admin/size-charts")}
             disabled={saving}
           >
             Cancel

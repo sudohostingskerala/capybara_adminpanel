@@ -568,9 +568,15 @@ export const sizeChartApi = {
 
   detail: (id) => api.get(`/products/admin/size-charts/${id}/`),
 
-  create: (data) => api.post("/products/admin/size-charts/", data),
+  create: (data) =>
+    api.post("/products/admin/size-charts/", data, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
 
-  update: (id, data) => api.patch(`/products/admin/size-charts/${id}/`, data),
+  update: (id, data) =>
+    api.patch(`/products/admin/size-charts/${id}/`, data, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
 
   remove: (id) => api.delete(`/products/admin/size-charts/${id}/`),
 };

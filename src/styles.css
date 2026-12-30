@@ -6055,3 +6055,4 @@ svg {
 .size-chart-col-controls, .size-chart-row-controls { display: grid; gap: 8px; }
 .size-chart-col-controls input, .size-chart-row-controls input { min-width: 110px; }
 .size-chart-row-controls { min-width: 200px; }
+.size-chart-thumb { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }
